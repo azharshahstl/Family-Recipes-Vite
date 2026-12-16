@@ -2,13 +2,21 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { auth, db } from "../../config/firebase.ts";
 import { signOut } from "firebase/auth";
 import { collection, DocumentData, getDocs } from "firebase/firestore";
-import { useState, useEffect, ChangeEvent, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  ChangeEvent,
+  useRef,
+  Dispatch,
+  SetStateAction,
+} from "react";
 import { Link } from "react-router-dom";
 import RecipePageLink from "../ui/links/ForRecipePage.tsx";
 
 export interface RecipesContext {
   currentUser: string;
   recipes: DocumentData;
+  setRecipes: Dispatch<SetStateAction<DocumentData>>;
   isLoading: boolean;
   searchParams: string;
   isSearching: boolean;
@@ -40,6 +48,7 @@ const RecipeLayout = () => {
         setRecipes(allRecipes);
         setIsLoading(false);
         setCurrentUser(auth.currentUser!.uid);
+        console.log("recipes", allRecipes);
       } catch (err) {
         console.log(err);
       }
@@ -199,6 +208,7 @@ const RecipeLayout = () => {
       <Outlet
         context={{
           recipes,
+          setRecipes,
           isLoading,
           searchParams,
           isSearching,

@@ -18,7 +18,7 @@ const SignUpWithEmail = () => {
 
     try {
       await createUserWithEmailAndPassword(auth, email, password);
-      await navigate("/recipes/all");
+      await navigate("/recipes/public");
     } catch (err) {
       console.log(err);
       navigate("/*");

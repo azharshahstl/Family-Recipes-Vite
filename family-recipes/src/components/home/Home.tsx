@@ -19,7 +19,7 @@ const Home = () => {
       const userEmail = result.user.email;
       if (userEmail) {
         setCurrentUser(userEmail);
-        navigate("/recipes/all");
+        navigate("/recipes/public");
       }
     });
   };

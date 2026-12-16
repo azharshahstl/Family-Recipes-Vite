@@ -20,7 +20,7 @@ const SignInWithEmail = () => {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      await navigate("/recipes/all");
+      await navigate("/recipes/public");
     } catch (err) {
       console.log(err);
       navigate("/*");
