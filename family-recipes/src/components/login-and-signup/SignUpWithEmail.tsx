@@ -21,7 +21,7 @@ const SignUpWithEmail = () => {
       await navigate("/recipes/public");
     } catch (err) {
       console.log(err);
-      navigate("/*");
+      navigate("/sign-in-error");
     }
   };
 
@@ -54,7 +54,8 @@ const SignUpWithEmail = () => {
 
             <input
               aria-label="email"
-              autoComplete="true"
+              autoComplete="email"
+              type="email"
               className="mt-3 mb-3 rounded-md border-1 border-amber-300 p-1 hover:bg-amber-100 focus-visible:bg-amber-100 focus-visible:outline-amber-500"
               placeholder="email"
               ref={emailRef}
@@ -62,7 +63,7 @@ const SignUpWithEmail = () => {
             />
             <input
               aria-label="password"
-              autoComplete="true"
+              autoComplete="new-password"
               className="mt-3 mb-1 rounded-md border-1 border-amber-300 p-1 hover:bg-amber-100 focus-visible:bg-amber-100 focus-visible:outline-amber-500"
               placeholder="password"
               onChange={(e) => {

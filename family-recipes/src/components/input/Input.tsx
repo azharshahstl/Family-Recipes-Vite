@@ -1,18 +1,28 @@
+import { ChangeEvent } from "react";
+
+interface RadioInputProps {
+  selectedOption: string | undefined;
+  handleOptionChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  name: string;
+  id: string;
+  value: string;
+}
+
 const RadioInput = ({
   selectedOption,
   handleOptionChange,
   name,
   id,
   value,
-}) => {
+}: RadioInputProps) => {
   return (
     <input
       type="radio"
-      checked={selectedOption}
+      checked={selectedOption === value}
       onChange={handleOptionChange}
-      name="ratings"
-      id="level-1"
-      value="easy"
+      name={name}
+      id={id}
+      value={value}
     />
   );
 };

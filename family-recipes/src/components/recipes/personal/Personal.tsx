@@ -4,16 +4,13 @@ import CardContainer from "../card-container/CardContainer.tsx";
 import { useOutletContext } from "react-router-dom";
 
 import { RecipesContext } from "../../Layouts/RecipeLayout.tsx";
-import { auth } from "../../../config/firebase.ts";
 
 const Personal = () => {
-  const { isLoading, recipes, searchParams, isSearching } =
+  const { currentUser, isLoading, recipes, searchParams, isSearching } =
     useOutletContext<RecipesContext>();
 
   const getPersonalRecipes = (recipes: DocumentData) =>
-    recipes.filter(
-      (recipe: DocumentData) => recipe.uid === auth.currentUser!.uid,
-    );
+    recipes.filter((recipe: DocumentData) => recipe.userId === currentUser);
 
   const renderedRecipes = () => {
     if (!isSearching) return getPersonalRecipes(recipes);
@@ -40,6 +37,7 @@ const Personal = () => {
             {renderedRecipes().map((recipe: DocumentData) => {
               return (
                 <CardContainer
+                  author={recipe.authorName}
                   cookTime={recipe.cookTime}
                   directions={recipe.directions}
                   id={recipe.id}

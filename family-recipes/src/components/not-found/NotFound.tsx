@@ -1,7 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
-const NotFound = () => {
+interface NotFoundProps {
+  message: string;
+}
+
+const NotFound = ({ message }: NotFoundProps) => {
   const modalRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -46,10 +50,7 @@ const NotFound = () => {
               <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
             </svg>
           </button>
-          <div className="m-3 text-center">
-            Sorry, but I was unable to log you in. Please check to make sure
-            your email and password are entered correctly.
-          </div>
+          <div className="m-3 text-center">{message}</div>
         </div>
       </dialog>
     </div>

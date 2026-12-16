@@ -1,0 +1,50 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /recipes/{recipeId} {
+      function signedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner() {
+        return signedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Shape checks for any recipe being written.
+      function isValidRecipe(data) {
+        return data.title is string
+          && data.title.size() > 0
+          && data.title.size() <= 200
+          && data.ingredients is list
+          && data.ingredients.size() <= 200
+          && data.directions is string
+          && data.directions.size() <= 20000
+          && data.makeRecipePublic is bool;
+      }
+
+      // Signed-in users can read public recipes and their own private ones.
+      // The app's two queries (makeRecipePublic == true, userId == uid) each
+      // satisfy one side of this rule, so Firestore allows them.
+      allow read: if signedIn()
+        && (resource.data.makeRecipePublic == true
+            || resource.data.userId == request.auth.uid);
+
+      // New recipes must be stamped with the creator's own uid.
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && isValidRecipe(request.resource.data);
+
+      // Only the owner can edit, and they cannot change who owns it.
+      allow update: if isOwner()
+        && !request.resource.data.diff(resource.data)
+              .affectedKeys().hasAny(['userId', 'authorName'])
+        && isValidRecipe(request.resource.data);
+
+      allow delete: if isOwner();
+    }
+
+    // Everything else is denied by default.
+  }
+}

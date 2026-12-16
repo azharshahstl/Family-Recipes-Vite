@@ -1,7 +1,13 @@
 import { Outlet, useNavigate } from "react-router-dom";
 import { auth, db } from "../../config/firebase.ts";
-import { signOut } from "firebase/auth";
-import { collection, DocumentData, getDocs } from "firebase/firestore";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import {
+  collection,
+  DocumentData,
+  getDocs,
+  query,
+  where,
+} from "firebase/firestore";
 import {
   useState,
   useEffect,
@@ -27,42 +33,62 @@ const RecipeLayout = () => {
   const [recipes, setRecipes] = useState<DocumentData>([]);
   const [searchParams, setSearchParams] = useState<string>("");
   const [isSearching, setIsSearching] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  // Start in the loading state so child pages never render with empty data
+  // before auth and recipes are ready.
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [currentUser, setCurrentUser] = useState("");
-
-  const recipesCollectionRef = collection(db, "recipes");
 
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setIsLoading(true);
-    const getRecipes = async () => {
-      try {
-        const recipeData = await getDocs(recipesCollectionRef);
-        const allRecipes = recipeData.docs.map((doc) => ({
-          ...doc.data(),
-          id: doc.id,
-          uid: auth.currentUser!.uid,
-        }));
-
-        setRecipes(allRecipes);
-        setIsLoading(false);
-        setCurrentUser(auth.currentUser!.uid);
-        console.log("recipes", allRecipes);
-      } catch (err) {
-        console.log(err);
-      }
-    };
-
-    getRecipes();
-  }, []);
-
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // auth.currentUser is null until Firebase restores the session (e.g. after
+    // a page refresh), so wait for onAuthStateChanged instead of reading it directly.
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        setCurrentUser("");
+        setRecipes([]);
+        navigate("/");
+        return;
+      }
+
+      setCurrentUser(user.uid);
+      setIsLoading(true);
+
+      try {
+        // Only fetch what this user may see: public recipes plus their own.
+        const recipesCollectionRef = collection(db, "recipes");
+        const [publicSnap, mineSnap] = await Promise.all([
+          getDocs(
+            query(recipesCollectionRef, where("makeRecipePublic", "==", true)),
+          ),
+          getDocs(query(recipesCollectionRef, where("userId", "==", user.uid))),
+        ]);
+
+        // A public recipe the user owns appears in both results; dedupe by id.
+        const byId = new Map<string, DocumentData>();
+        for (const snap of [publicSnap, mineSnap]) {
+          for (const doc of snap.docs) {
+            byId.set(doc.id, { ...doc.data(), id: doc.id });
+          }
+        }
+
+        setRecipes([...byId.values()]);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setIsLoading(false);
+      }
+    });
+
+    return unsubscribe;
+  }, [navigate]);
 
   const handleSignOut = async () => {
     try {
+      // onAuthStateChanged above handles clearing state and redirecting to "/"
       await signOut(auth);
-      await navigate("/");
     } catch (err) {
       console.log(err);
     }

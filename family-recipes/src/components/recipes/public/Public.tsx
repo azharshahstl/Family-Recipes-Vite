@@ -26,18 +26,6 @@ const Public = () => {
     }
   };
 
-  const isCurrentUser = () => {
-    const recipe = recipes.filter(
-      (recipe: DocumentData) => recipe.uid === currentUser,
-    );
-
-    if (recipe.length > 0) {
-      return true;
-    } else {
-      return false;
-    }
-  };
-
   const renderRecipes = () => {
     {
       if (isLoading) {
@@ -48,13 +36,14 @@ const Public = () => {
             {renderedRecipes().map((recipe: DocumentData) => {
               return (
                 <CardContainer
+                  author={recipe.authorName}
                   cookTime={recipe.cookTime}
                   directions={recipe.directions}
                   id={recipe.id}
                   ingredients={recipe.ingredients}
                   key={recipe.id}
                   foodCategory={recipe.foodCategory}
-                  ownsRecipe={isCurrentUser()}
+                  ownsRecipe={recipe.userId === currentUser}
                   prepTime={recipe.prepTime}
                   rating={recipe.difficultyRating}
                   styles={"sm:hover:animate-pulse w-[500px]"}

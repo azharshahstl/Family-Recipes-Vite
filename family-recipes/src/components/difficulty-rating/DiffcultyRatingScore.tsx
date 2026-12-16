@@ -1,8 +1,17 @@
+import { ChangeEvent } from "react";
 import Legend from "../legend/Legend";
 import DifficultyRatingRadioGroup from "./DifficultyRatingRadioGroup";
 
-const DifficultyRatingScore = ({ rating, setRating }) => {
-  const handleOptionChange = (e) => {
+interface DifficultyRatingScoreProps {
+  rating: string | undefined;
+  setRating: (rating: string) => void;
+}
+
+const DifficultyRatingScore = ({
+  rating,
+  setRating,
+}: DifficultyRatingScoreProps) => {
+  const handleOptionChange = (e: ChangeEvent<HTMLInputElement>) => {
     setRating(e.target.value);
   };
 

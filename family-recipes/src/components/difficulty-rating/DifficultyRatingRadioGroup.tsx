@@ -1,7 +1,15 @@
+import { ChangeEvent } from "react";
 import Label from "../label/Label";
-import RadioInput from "../input/Input";
 
-const DifficultyRatingRadioGroup = ({ selectedOption, handleOptionChange }) => {
+interface DifficultyRatingRadioGroupProps {
+  selectedOption: string | undefined;
+  handleOptionChange: (e: ChangeEvent<HTMLInputElement>) => void;
+}
+
+const DifficultyRatingRadioGroup = ({
+  selectedOption,
+  handleOptionChange,
+}: DifficultyRatingRadioGroupProps) => {
   return (
     <div>
       <input
@@ -18,7 +26,7 @@ const DifficultyRatingRadioGroup = ({ selectedOption, handleOptionChange }) => {
         checked={selectedOption === "moderate"}
         onChange={handleOptionChange}
         name="ratings"
-        id="level-1"
+        id="level-2"
         value="moderate"
       />
       <Label htmlFor="level-2" name="Moderate" />
@@ -27,7 +35,7 @@ const DifficultyRatingRadioGroup = ({ selectedOption, handleOptionChange }) => {
         checked={selectedOption === "difficult"}
         onChange={handleOptionChange}
         name="ratings"
-        id="level-1"
+        id="level-3"
         value="difficult"
       />
       <Label htmlFor="level-3" name="Difficult" />
@@ -36,7 +44,7 @@ const DifficultyRatingRadioGroup = ({ selectedOption, handleOptionChange }) => {
         checked={selectedOption === "master-chef"}
         onChange={handleOptionChange}
         name="ratings"
-        id="level-1"
+        id="level-4"
         value="master-chef"
       />
       <Label htmlFor="level-4" name="Master Chef" />

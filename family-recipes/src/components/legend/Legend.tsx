@@ -1,4 +1,4 @@
-const Legend = ({ title }) => {
+const Legend = ({ title }: { title: string }) => {
   return <legend>{title}:</legend>;
 };
 

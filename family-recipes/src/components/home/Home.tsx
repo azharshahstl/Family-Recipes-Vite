@@ -2,37 +2,26 @@ import { Link } from "react-router-dom";
 import { signInWithPopup } from "firebase/auth";
 import { auth, googleAuthProvider } from "../../config/firebase.ts";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { FamilyRecipesContext } from "../context/context.ts";
 
 const Home = () => {
-  const [currentUser, setCurrentUser] = useState<string | undefined | null>(
-    undefined,
-  );
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-
   const navigate = useNavigate();
 
   const handleSignInWithGmail = () => {
-    signInWithPopup(auth, googleAuthProvider).then((result) => {
-      setIsLoading(true);
-      const userEmail = result.user.email;
-      if (userEmail) {
-        setCurrentUser(userEmail);
+    signInWithPopup(auth, googleAuthProvider)
+      .then(() => {
         navigate("/recipes/public");
-      }
-    });
+      })
+      .catch((err) => {
+        // Closing the popup also lands here; that is not worth an error page.
+        if (err?.code !== "auth/popup-closed-by-user") {
+          console.error(err);
+          navigate("/sign-in-error");
+        }
+      });
   };
 
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(() => {});
-    return unsubscribe;
-  }, []);
-
   return (
-    <FamilyRecipesContext.Provider
-      value={{ currentUser, isLoading, setIsLoading }}
-    >
+    <>
       <div className="italianno-sm flex h-dvh w-full flex-col items-center justify-center bg-[url(/paper.jpg)]">
         <div className="mb-14 text-center leading-none sm:mb-4 sm:text-9xl sm:leading-48">
           Family Recipes
@@ -61,7 +50,7 @@ const Home = () => {
           </Link>
         </div>
       </div>
-    </FamilyRecipesContext.Provider>
+    </>
   );
 };
 

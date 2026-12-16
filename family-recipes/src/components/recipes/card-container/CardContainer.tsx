@@ -5,14 +5,14 @@ import { RxTimer } from "react-icons/rx";
 import { SiLevelsdotfyi } from "react-icons/si";
 import { LuCookingPot } from "react-icons/lu";
 import { Link, useNavigate } from "react-router-dom";
-import { auth } from "../../../config/firebase.ts";
 
 interface CardProps {
+  author?: string;
   cookTime: string;
-  directions: string;
+  directions?: string;
   isEditing?: boolean;
   foodCategory: string;
-  ingredients: string[];
+  ingredients?: string[];
   ownsRecipe?: boolean;
   prepTime: string;
   rating: string;
@@ -20,15 +20,20 @@ interface CardProps {
   styles?: string;
   title: string;
   id?: string;
+  isDeleting?: boolean;
+  onDelete?: () => void;
 }
 
 const CardContainer = (props: CardProps) => {
   const {
+    author,
     cookTime,
-    directions,
+    directions = "",
     foodCategory,
     id,
-    ingredients,
+    ingredients = [],
+    isDeleting = false,
+    onDelete,
     ownsRecipe = false,
     prepTime,
     rating,
@@ -40,13 +45,7 @@ const CardContainer = (props: CardProps) => {
   const navigate = useNavigate();
 
   const handleEdit = () => {
-    navigate(`edit`);
-  };
-
-  const userEmail = () => {
-    const email = auth.currentUser?.email;
-
-    return email?.substring(0, email.indexOf("@"));
+    navigate(`/recipes/${id}/edit`);
   };
 
   return showFullInfo ? (
@@ -68,10 +67,12 @@ const CardContainer = (props: CardProps) => {
                 <span className="block h-0.5 max-w-0 bg-amber-600 transition-all duration-600 group-hover:max-w-full"></span>
               </button>
               <button
-                className="group rounded-full border-1 border-none text-[15px] focus-visible:outline-amber-500 sm:text-[20px]"
+                onClick={onDelete}
+                disabled={isDeleting || !onDelete}
+                className="group rounded-full border-1 border-none text-[15px] focus-visible:outline-amber-500 disabled:opacity-50 sm:text-[20px]"
                 type="button"
               >
-                delete
+                {isDeleting ? "deleting..." : "delete"}
                 <span className="block h-0.5 max-w-0 bg-amber-600 transition-all duration-600 group-hover:max-w-full"></span>
               </button>
             </div>
@@ -107,7 +108,9 @@ const CardContainer = (props: CardProps) => {
             <LuCookingPot style={{ display: "inline" }} />
           </FooterPill>
         </div>
-        <footer className="text-end text-xs"> created by: {userEmail()}</footer>
+        {author && (
+          <footer className="text-end text-xs">created by: {author}</footer>
+        )}
       </div>
     </div>
   ) : (
@@ -147,10 +150,11 @@ const CardContainer = (props: CardProps) => {
               <LuCookingPot style={{ display: "inline" }} />
             </FooterPill>
           </div>
-          <footer className="text-center text-xs sm:text-end">
-            {" "}
-            created by: {userEmail()}
-          </footer>
+          {author && (
+            <footer className="text-center text-xs sm:text-end">
+              created by: {author}
+            </footer>
+          )}
         </div>
       </Link>
     </div>
