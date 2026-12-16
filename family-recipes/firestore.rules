@@ -3,11 +3,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /recipes/{recipeId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+    function signedIn() {
+      return request.auth != null;
+    }
 
+    function recipePath(recipeId) {
+      return /databases/$(database)/documents/recipes/$(recipeId);
+    }
+
+    match /recipes/{recipeId} {
       function isOwner() {
         return signedIn() && resource.data.userId == request.auth.uid;
       }
@@ -21,7 +25,10 @@ service cloud.firestore {
           && data.ingredients.size() <= 200
           && data.directions is string
           && data.directions.size() <= 20000
-          && data.makeRecipePublic is bool;
+          && data.makeRecipePublic is bool
+          // Small card photo (see THUMBNAIL_MAX_LENGTH in src/utils/image.ts)
+          && (!('thumbnail' in data)
+              || (data.thumbnail is string && data.thumbnail.size() <= 60000));
       }
 
       // Signed-in users can read public recipes and their own private ones.
@@ -43,6 +50,29 @@ service cloud.firestore {
         && isValidRecipe(request.resource.data);
 
       allow delete: if isOwner();
+    }
+
+    // Large recipe photos, stored separately so list pages stay fast.
+    // The document id is the recipe's id; access follows that recipe.
+    match /recipeImages/{recipeId} {
+      // Visible to whoever can see the recipe.
+      allow read: if signedIn()
+        && (get(recipePath(recipeId)).data.makeRecipePublic == true
+            || get(recipePath(recipeId)).data.userId == request.auth.uid);
+
+      // getAfter sees the recipe as it will be once the app's batch commits,
+      // so a photo can be saved in the same batch that creates its recipe.
+      allow create, update: if signedIn()
+        && getAfter(recipePath(recipeId)).data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['image'])
+        && request.resource.data.image is string
+        // See FULL_MAX_LENGTH in src/utils/image.ts
+        && request.resource.data.image.size() <= 700000;
+
+      // get sees the recipe as it was before the batch, so deleting the photo
+      // and its recipe together is allowed.
+      allow delete: if signedIn()
+        && get(recipePath(recipeId)).data.userId == request.auth.uid;
     }
 
     // Everything else is denied by default.

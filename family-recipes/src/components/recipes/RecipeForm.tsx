@@ -1,11 +1,14 @@
-import { FormEvent, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import DifficultyRatingScore from "../difficulty-rating/DiffcultyRatingScore";
-import { RecipeFields } from "./recipeFields";
+import { ImageChange, RecipeFields } from "./recipeFields";
+import { processRecipeImage } from "../../utils/image";
 
 interface RecipeFormProps {
   initialValues: RecipeFields;
+  // The recipe's current small photo, if it has one (edit page only).
+  initialThumbnail?: string;
   submitLabel: string;
-  onSubmit: (values: RecipeFields) => Promise<void>;
+  onSubmit: (values: RecipeFields, image: ImageChange) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -17,6 +20,7 @@ const labelClass = "font-semibold text-amber-950";
 
 const RecipeForm = ({
   initialValues,
+  initialThumbnail,
   submitLabel,
   onSubmit,
   onCancel,
@@ -25,7 +29,49 @@ const RecipeForm = ({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [imageChange, setImageChange] = useState<ImageChange>({
+    type: "unchanged",
+  });
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+
   const ingredientRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const previewSrc =
+    imageChange.type === "set"
+      ? imageChange.thumbnail
+      : imageChange.type === "remove"
+        ? undefined
+        : initialThumbnail;
+
+  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsProcessingImage(true);
+    setImageError(null);
+    try {
+      const { thumbnail, full } = await processRecipeImage(file);
+      setImageChange({ type: "set", thumbnail, full });
+    } catch (err) {
+      setImageError(
+        err instanceof Error ? err.message : "Could not use that photo.",
+      );
+    } finally {
+      setIsProcessingImage(false);
+      // Allow choosing the same file again after removing it.
+      e.target.value = "";
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    setImageError(null);
+    // Nothing stored yet means nothing to delete.
+    setImageChange(
+      initialThumbnail ? { type: "remove" } : { type: "unchanged" },
+    );
+  };
 
   const setField = <K extends keyof RecipeFields>(
     key: K,
@@ -73,7 +119,7 @@ const RecipeForm = ({
     setError(null);
 
     try {
-      await onSubmit(trimmed);
+      await onSubmit(trimmed, imageChange);
       // On success the parent navigates away, so there is no state to reset.
     } catch (err) {
       console.error(err);
@@ -99,6 +145,53 @@ const RecipeForm = ({
             onChange={(e) => setField("title", e.target.value)}
             required
           />
+        </div>
+
+        <div>
+          <span className={labelClass}>photo:</span>
+          {previewSrc && (
+            <img
+              src={previewSrc}
+              alt="Recipe photo preview"
+              className="mt-1 mb-2 max-h-56 w-full rounded object-cover"
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              ref={photoInputRef}
+              id="photo"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={handlePhotoChange}
+            />
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={isProcessingImage}
+              onClick={() => photoInputRef.current?.click()}
+            >
+              {isProcessingImage
+                ? "preparing photo..."
+                : previewSrc
+                  ? "change photo"
+                  : "add photo"}
+            </button>
+            {previewSrc && !isProcessingImage && (
+              <button
+                type="button"
+                className="text-sm text-red-700 hover:underline"
+                onClick={handleRemovePhoto}
+              >
+                remove photo
+              </button>
+            )}
+          </div>
+          {imageError && (
+            <p role="alert" className="mt-1 text-sm text-red-700">
+              {imageError}
+            </p>
+          )}
         </div>
 
         <fieldset>
@@ -218,7 +311,11 @@ const RecipeForm = ({
         )}
 
         <div className="flex gap-3">
-          <button type="submit" className={buttonClass} disabled={isSaving}>
+          <button
+            type="submit"
+            className={buttonClass}
+            disabled={isSaving || isProcessingImage}
+          >
             {isSaving ? "saving..." : submitLabel}
           </button>
           <button

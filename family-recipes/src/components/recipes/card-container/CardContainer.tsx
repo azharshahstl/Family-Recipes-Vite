@@ -20,6 +20,7 @@ interface CardProps {
   styles?: string;
   title: string;
   id?: string;
+  imageSrc?: string;
   isDeleting?: boolean;
   onDelete?: () => void;
 }
@@ -31,6 +32,7 @@ const CardContainer = (props: CardProps) => {
     directions = "",
     foodCategory,
     id,
+    imageSrc,
     ingredients = [],
     isDeleting = false,
     onDelete,
@@ -83,6 +85,13 @@ const CardContainer = (props: CardProps) => {
             <div className="text-xl font-bold">{title}</div>
           </div>
         )}
+        {imageSrc && (
+          <img
+            src={imageSrc}
+            alt={title}
+            className="my-3 max-h-80 w-full shrink-0 rounded object-cover"
+          />
+        )}
         <Ingredients showFullInfo={showFullInfo} ingredients={ingredients} />
         <div>
           <p className="font-semibold text-amber-950">directions:</p>
@@ -123,6 +132,14 @@ const CardContainer = (props: CardProps) => {
           <div>
             <div className="text-xl font-bold">{title}</div>
           </div>
+          {imageSrc && (
+            <img
+              src={imageSrc}
+              alt={title}
+              loading="lazy"
+              className="my-2 h-40 w-full shrink-0 rounded object-cover"
+            />
+          )}
 
           <Ingredients showFullInfo={showFullInfo} ingredients={ingredients} />
           <div>

@@ -1,10 +1,15 @@
 import { useOutletContext, useParams, useNavigate } from "react-router-dom";
 import { RecipesContext } from "../Layouts/RecipeLayout";
-import { doc, DocumentData, updateDoc } from "firebase/firestore";
+import { deleteField, doc, DocumentData, writeBatch } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import Loader from "../loader/Loader";
 import RecipeForm from "./RecipeForm";
-import { emptyRecipe, RecipeFields } from "./recipeFields";
+import {
+  emptyRecipe,
+  ImageChange,
+  RECIPE_IMAGES_COLLECTION,
+  RecipeFields,
+} from "./recipeFields";
 
 const Edit = () => {
   const { id } = useParams();
@@ -40,12 +45,32 @@ const Edit = () => {
     makeRecipePublic: recipe.makeRecipePublic ?? emptyRecipe.makeRecipePublic,
   };
 
-  const handleSubmit = async (updates: RecipeFields) => {
-    await updateDoc(doc(db, "recipes", recipe.id), { ...updates });
+  const handleSubmit = async (updates: RecipeFields, image: ImageChange) => {
+    const recipeRef = doc(db, "recipes", recipe.id);
+    const imageRef = doc(db, RECIPE_IMAGES_COLLECTION, recipe.id);
+
+    // Recipe and photo are saved together so they can't get out of sync.
+    const batch = writeBatch(db);
+    if (image.type === "set") {
+      batch.update(recipeRef, { ...updates, thumbnail: image.thumbnail });
+      batch.set(imageRef, { image: image.full });
+    } else if (image.type === "remove") {
+      batch.update(recipeRef, { ...updates, thumbnail: deleteField() });
+      batch.delete(imageRef);
+    } else {
+      batch.update(recipeRef, { ...updates });
+    }
+    await batch.commit();
 
     // Keep the layout's copy in sync so Single/Personal/Public show the edit.
     setRecipes((prev: DocumentData[]) =>
-      prev.map((r) => (r.id === recipe.id ? { ...r, ...updates } : r)),
+      prev.map((r) => {
+        if (r.id !== recipe.id) return r;
+        const updated: DocumentData = { ...r, ...updates };
+        if (image.type === "set") updated.thumbnail = image.thumbnail;
+        if (image.type === "remove") delete updated.thumbnail;
+        return updated;
+      }),
     );
 
     navigate(`/recipes/${recipe.id}`);
@@ -56,6 +81,7 @@ const Edit = () => {
       // key resets the form's draft state if the user switches recipes
       key={recipe.id}
       initialValues={initialValues}
+      initialThumbnail={recipe.thumbnail}
       submitLabel="update recipe"
       onSubmit={handleSubmit}
       onCancel={() => navigate(`/recipes/${recipe.id}`)}

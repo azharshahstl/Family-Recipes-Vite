@@ -1,10 +1,15 @@
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { addDoc, collection, DocumentData } from "firebase/firestore";
+import { collection, doc, DocumentData, writeBatch } from "firebase/firestore";
 import { auth, db } from "../../config/firebase";
 import { RecipesContext } from "../Layouts/RecipeLayout";
 import Loader from "../loader/Loader";
 import RecipeForm from "./RecipeForm";
-import { emptyRecipe, RecipeFields } from "./recipeFields";
+import {
+  emptyRecipe,
+  ImageChange,
+  RECIPE_IMAGES_COLLECTION,
+  RecipeFields,
+} from "./recipeFields";
 
 // Shown as "created by" on recipe cards.
 const getAuthorName = () => {
@@ -23,21 +28,33 @@ const New = () => {
     return <Loader />;
   }
 
-  const handleSubmit = async (values: RecipeFields) => {
-    const newRecipe = {
+  const handleSubmit = async (values: RecipeFields, image: ImageChange) => {
+    // Pick the id up front so the recipe and its photo share it.
+    const recipeRef = doc(collection(db, "recipes"));
+
+    const newRecipe: DocumentData = {
       ...values,
       userId: currentUser,
       authorName: getAuthorName(),
     };
 
-    const docRef = await addDoc(collection(db, "recipes"), newRecipe);
+    // Saving both in one batch means a recipe is never left half-saved.
+    const batch = writeBatch(db);
+    if (image.type === "set") {
+      newRecipe.thumbnail = image.thumbnail;
+      batch.set(doc(db, RECIPE_IMAGES_COLLECTION, recipeRef.id), {
+        image: image.full,
+      });
+    }
+    batch.set(recipeRef, newRecipe);
+    await batch.commit();
 
     setRecipes((prev: DocumentData[]) => [
       ...prev,
-      { ...newRecipe, id: docRef.id },
+      { ...newRecipe, id: recipeRef.id },
     ]);
 
-    navigate(`/recipes/${docRef.id}`);
+    navigate(`/recipes/${recipeRef.id}`);
   };
 
   return (

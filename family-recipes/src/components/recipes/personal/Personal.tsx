@@ -41,6 +41,7 @@ const Personal = () => {
                   cookTime={recipe.cookTime}
                   directions={recipe.directions}
                   id={recipe.id}
+                  imageSrc={recipe.thumbnail}
                   ingredients={recipe.ingredients}
                   key={recipe.id}
                   foodCategory={recipe.foodCategory}

@@ -1,21 +1,48 @@
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CardContainer from "./card-container/CardContainer";
 import { RecipesContext } from "../Layouts/RecipeLayout";
-import { deleteDoc, doc, DocumentData } from "firebase/firestore";
+import { doc, DocumentData, getDoc, writeBatch } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import Loader from "../loader/Loader";
+import { RECIPE_IMAGES_COLLECTION } from "./recipeFields";
 
 const Single = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fullImage, setFullImage] = useState<{
+    recipeId: string;
+    src: string;
+  } | null>(null);
 
   const { recipes, setRecipes, isLoading, currentUser } =
     useOutletContext<RecipesContext>();
 
   const recipe = recipes.find((recipe: DocumentData) => recipe.id === id);
+  const recipeId: string | undefined = recipe?.id;
+  const thumbnail: string | undefined = recipe?.thumbnail;
+
+  // Load the large photo only on this page. Until it arrives (or if it fails)
+  // the small thumbnail is shown instead.
+  useEffect(() => {
+    if (!recipeId || !thumbnail) return;
+
+    let cancelled = false;
+    getDoc(doc(db, RECIPE_IMAGES_COLLECTION, recipeId))
+      .then((snap) => {
+        const src = snap.data()?.image;
+        if (!cancelled && typeof src === "string") {
+          setFullImage({ recipeId, src });
+        }
+      })
+      .catch((err) => console.error(err));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [recipeId, thumbnail]);
 
   if (isLoading) {
     return <Loader />;
@@ -26,6 +53,10 @@ const Single = () => {
   }
 
   const ownsRecipe = recipe.userId === currentUser;
+  const imageSrc =
+    thumbnail && fullImage && fullImage.recipeId === recipe.id
+      ? fullImage.src
+      : thumbnail;
 
   const handleDelete = async () => {
     if (!window.confirm(`Delete "${recipe.title}"? This cannot be undone.`)) {
@@ -36,7 +67,12 @@ const Single = () => {
     setError(null);
 
     try {
-      await deleteDoc(doc(db, "recipes", recipe.id));
+      // Delete the recipe and its photo together.
+      const batch = writeBatch(db);
+      batch.delete(doc(db, RECIPE_IMAGES_COLLECTION, recipe.id));
+      batch.delete(doc(db, "recipes", recipe.id));
+      await batch.commit();
+
       setRecipes((prev: DocumentData[]) =>
         prev.filter((r) => r.id !== recipe.id),
       );
@@ -60,6 +96,7 @@ const Single = () => {
         cookTime={recipe.cookTime}
         directions={recipe.directions}
         id={recipe.id}
+        imageSrc={imageSrc}
         ingredients={recipe.ingredients}
         foodCategory={recipe.foodCategory}
         isDeleting={isDeleting}
