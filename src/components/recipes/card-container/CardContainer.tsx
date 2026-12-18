@@ -124,56 +124,72 @@ const CardContainer = (props: CardProps) => {
     </div>
   ) : (
     <div className="m-6">
-      <Link to={`/recipes/${id}`}>
-        <div
-          tabIndex={0}
-          className={`sm:max-h[550px] flex max-h-[550px] min-h-[500px] w-auto flex-col justify-around overflow-y-auto rounded bg-[url(/paper.jpg)] px-6 py-4 shadow-lg shadow-gray-700 focus-visible:outline-amber-500 sm:w-[625px] ${styles}`}
-        >
-          <div>
-            <div className="text-xl font-bold">{title}</div>
-          </div>
-          {imageSrc && (
-            <img
-              src={imageSrc}
-              alt={title}
-              loading="lazy"
-              className="my-2 h-40 w-full shrink-0 rounded object-cover"
-            />
-          )}
-
-          <Ingredients showFullInfo={showFullInfo} ingredients={ingredients} />
-          <div>
-            <p className="font-semibold text-amber-950">directions:</p>
-            <p className="ml-2 text-base text-gray-950">
-              {directions.length < 150
-                ? directions
-                : showFullInfo
-                  ? directions
-                  : directions.substring(0, 100) + "..."}
-            </p>
-          </div>
-
-          <div>
-            <FooterPill value={rating}>
-              <SiLevelsdotfyi style={{ display: "inline" }} />
-            </FooterPill>
-            <FooterPill value={foodCategory}>
-              <MdOutlineLocalGroceryStore style={{ display: "inline" }} />
-            </FooterPill>
-            <FooterPill value={prepTime}>
-              <RxTimer style={{ display: "inline" }} />
-            </FooterPill>
-            <FooterPill value={cookTime}>
-              <LuCookingPot style={{ display: "inline" }} />
-            </FooterPill>
-          </div>
-          {author && (
-            <footer className="text-center text-xs sm:text-end">
-              created by: {author}
-            </footer>
+      <div
+        className={`relative flex min-h-[500px] w-auto flex-col justify-around rounded bg-[url(/paper.jpg)] px-6 py-4 shadow-lg shadow-gray-700 sm:w-[625px] ${styles}`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 text-xl font-bold break-words">{title}</div>
+          {ownsRecipe && (
+            // z-10 keeps this above the card-wide link below
+            <Link
+              to={`/recipes/${id}/edit`}
+              aria-label={`edit ${title}`}
+              className="relative z-10 shrink-0 rounded-md border-1 border-amber-300 bg-amber-100 px-4 py-2 hover:bg-amber-300 focus-visible:outline-amber-500"
+            >
+              edit
+            </Link>
           )}
         </div>
-      </Link>
+        {imageSrc && (
+          <img
+            src={imageSrc}
+            alt={title}
+            loading="lazy"
+            className="my-2 h-40 w-full shrink-0 rounded object-cover"
+          />
+        )}
+
+        <Ingredients showFullInfo={showFullInfo} ingredients={ingredients} />
+        <div>
+          <p className="font-semibold text-amber-950">directions:</p>
+          <p className="ml-2 text-base text-gray-950">
+            {directions.length < 150
+              ? directions
+              : showFullInfo
+                ? directions
+                : directions.substring(0, 100) + "..."}
+          </p>
+        </div>
+
+        <div>
+          <FooterPill value={rating}>
+            <SiLevelsdotfyi style={{ display: "inline" }} />
+          </FooterPill>
+          <FooterPill value={foodCategory}>
+            <MdOutlineLocalGroceryStore style={{ display: "inline" }} />
+          </FooterPill>
+          <FooterPill value={prepTime}>
+            <RxTimer style={{ display: "inline" }} />
+          </FooterPill>
+          <FooterPill value={cookTime}>
+            <LuCookingPot style={{ display: "inline" }} />
+          </FooterPill>
+        </div>
+        {author && (
+          <footer className="text-center text-xs sm:text-end">
+            created by: {author}
+          </footer>
+        )}
+        {/* The after: overlay stretches this link over the whole card, so
+              tapping anywhere except "edit" opens the recipe. */}
+        <Link
+          to={`/recipes/${id}`}
+          aria-label={`view full recipe: ${title}`}
+          className="mt-3 border-t-1 border-amber-300 pt-3 text-center font-semibold text-amber-950 after:absolute after:inset-0 after:rounded focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-amber-500"
+        >
+          view full recipe &rarr;
+        </Link>
+      </div>
     </div>
   );
 };
