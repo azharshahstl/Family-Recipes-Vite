@@ -1,4 +1,4 @@
-import { Outlet, useNavigate } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 import { auth, db } from "../../config/firebase.ts";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
@@ -11,6 +11,7 @@ import {
 import {
   useState,
   useEffect,
+  useCallback,
   ChangeEvent,
   useRef,
   Dispatch,
@@ -37,57 +38,88 @@ const RecipeLayout = () => {
   // before auth and recipes are ready.
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [currentUser, setCurrentUser] = useState("");
+  const [isSignedOut, setIsSignedOut] = useState(false);
+  // Set when loading recipes fails, so pages show an error with a retry
+  // button instead of looking like the user simply has no recipes.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const navigate = useNavigate();
+  // Bumped for every load, on sign-out and on unmount, so a slower, older
+  // load can never overwrite newer results or switch the spinner off/on or
+  // set an error out of order.
+  const latestLoadRef = useRef(0);
 
+  const loadRecipes = useCallback(async (uid: string) => {
+    const thisLoad = ++latestLoadRef.current;
+    const isCurrent = () => thisLoad === latestLoadRef.current;
+
+    setIsLoading(true);
+    setLoadError(null);
+
+    try {
+      // Only fetch what this user may see: public recipes plus their own.
+      const recipesCollectionRef = collection(db, "recipes");
+      const [publicSnap, mineSnap] = await Promise.all([
+        getDocs(
+          query(recipesCollectionRef, where("makeRecipePublic", "==", true)),
+        ),
+        getDocs(query(recipesCollectionRef, where("userId", "==", uid))),
+      ]);
+
+      // A public recipe the user owns appears in both results; dedupe by id.
+      const byId = new Map<string, DocumentData>();
+      for (const snap of [publicSnap, mineSnap]) {
+        for (const doc of snap.docs) {
+          byId.set(doc.id, { ...doc.data(), id: doc.id });
+        }
+      }
+
+      if (isCurrent()) setRecipes([...byId.values()]);
+    } catch (err) {
+      console.error(err);
+      if (isCurrent()) {
+        setLoadError(
+          "Sorry, the recipes couldn't be loaded. Please check your connection and try again.",
+        );
+      }
+    } finally {
+      if (isCurrent()) setIsLoading(false);
+    }
+  }, []);
+
+  // Runs once while the layout is mounted, not on every page change, so
+  // switching between Private and Public reuses the recipes already loaded.
+  // (Depending on useNavigate's function here re-ran this on every URL change,
+  // because React Router creates a new navigate function per pathname.)
   useEffect(() => {
     // auth.currentUser is null until Firebase restores the session (e.g. after
     // a page refresh), so wait for onAuthStateChanged instead of reading it directly.
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
+        latestLoadRef.current++; // ignore any load still in flight
         setCurrentUser("");
         setRecipes([]);
-        navigate("/");
+        setLoadError(null);
+        setIsLoading(false);
+        setIsSignedOut(true);
         return;
       }
 
+      setIsSignedOut(false);
       setCurrentUser(user.uid);
-      setIsLoading(true);
-
-      try {
-        // Only fetch what this user may see: public recipes plus their own.
-        const recipesCollectionRef = collection(db, "recipes");
-        const [publicSnap, mineSnap] = await Promise.all([
-          getDocs(
-            query(recipesCollectionRef, where("makeRecipePublic", "==", true)),
-          ),
-          getDocs(query(recipesCollectionRef, where("userId", "==", user.uid))),
-        ]);
-
-        // A public recipe the user owns appears in both results; dedupe by id.
-        const byId = new Map<string, DocumentData>();
-        for (const snap of [publicSnap, mineSnap]) {
-          for (const doc of snap.docs) {
-            byId.set(doc.id, { ...doc.data(), id: doc.id });
-          }
-        }
-
-        setRecipes([...byId.values()]);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
+      loadRecipes(user.uid);
     });
 
-    return unsubscribe;
-  }, [navigate]);
+    return () => {
+      latestLoadRef.current++;
+      unsubscribe();
+    };
+  }, [loadRecipes]);
 
   const handleSignOut = async () => {
     try {
-      // onAuthStateChanged above handles clearing state and redirecting to "/"
+      // onAuthStateChanged above sets isSignedOut, which redirects to "/"
       await signOut(auth);
     } catch (err) {
       console.log(err);
@@ -110,6 +142,10 @@ const RecipeLayout = () => {
       setIsSearching(true);
     }
   };
+
+  if (isSignedOut) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <>
@@ -231,16 +267,33 @@ const RecipeLayout = () => {
         </div>
         <hr className="mx-1 mt-1 h-[2px] rounded-sm border-0 bg-gray-900 dark:bg-gray-300"></hr>
       </div>
-      <Outlet
-        context={{
-          recipes,
-          setRecipes,
-          isLoading,
-          searchParams,
-          isSearching,
-          currentUser,
-        }}
-      />
+      {loadError && !isLoading ? (
+        // Shown in place of every recipe page (lists, single recipe, edit),
+        // since none of them can show correct content without the recipes.
+        <main className="flex flex-col items-center gap-4 p-8 text-center">
+          <p role="alert" className="text-red-700">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => loadRecipes(currentUser)}
+            className="rounded-md border-1 border-amber-300 bg-amber-100 px-3 py-1 hover:bg-amber-300 focus-visible:outline-amber-500"
+          >
+            try again
+          </button>
+        </main>
+      ) : (
+        <Outlet
+          context={{
+            recipes,
+            setRecipes,
+            isLoading,
+            searchParams,
+            isSearching,
+            currentUser,
+          }}
+        />
+      )}
     </>
   );
 };
