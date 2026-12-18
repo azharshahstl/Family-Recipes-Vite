@@ -93,11 +93,15 @@ const RecipeLayout = () => {
   // (Depending on useNavigate's function here re-ran this on every URL change,
   // because React Router creates a new navigate function per pathname.)
   useEffect(() => {
+    // A counter, not a DOM node: bumping it in cleanup is intentional, so any
+    // load still in flight after unmount is ignored.
+    const loadCounter = latestLoadRef;
+
     // auth.currentUser is null until Firebase restores the session (e.g. after
     // a page refresh), so wait for onAuthStateChanged instead of reading it directly.
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
-        latestLoadRef.current++; // ignore any load still in flight
+        loadCounter.current++; // ignore any load still in flight
         setCurrentUser("");
         setRecipes([]);
         setLoadError(null);
@@ -112,7 +116,7 @@ const RecipeLayout = () => {
     });
 
     return () => {
-      latestLoadRef.current++;
+      loadCounter.current++;
       unsubscribe();
     };
   }, [loadRecipes]);
